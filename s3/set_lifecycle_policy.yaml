@@ -1,0 +1,21 @@
+- name: Set S3 Bucket Lifecycle Policy
+  hosts: localhost
+  vars_files:
+    - vars/config.yaml
+  module_defaults:
+    group/aws:
+      profile: "{{ aws_profile }}"
+      region: "{{ aws_region }}"
+
+  tasks:
+    - name: Set lifecycle policy to delete old files
+      community.aws.s3_lifecycle:
+        name: "{{ bucket_name }}"
+        rule_id: delete-old-files
+        expiration_days: "{{ lifecycle_expiration_days }}"
+        status: enabled
+        state: present
+
+    - name: Print lifecycle policy status
+      ansible.builtin.debug:
+        msg: "Lifecycle policy set on bucket {{ bucket_name }}: files expire after {{ lifecycle_expiration_days }} days"

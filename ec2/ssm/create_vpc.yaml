@@ -1,0 +1,71 @@
+- name: Create a complete VPC setup for EC2 instances
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - vars/config.yaml
+  module_defaults:
+    group/aws:
+      profile: "{{ aws_profile }}"
+      region: "{{ aws_region }}"
+      tags:
+        Owner: "{{ owner_email }}"
+
+  tasks:
+    - name: Create VPC
+      amazon.aws.ec2_vpc_net:
+        name: "{{ vpc_name }}"
+        cidr_block: "{{ cidr_block }}"
+        state: present
+      register: vpc
+
+    - name: Print VPC ID
+      ansible.builtin.debug:
+        msg: "VPC ID: {{ vpc.vpc.id }}"
+
+    - name: Create subnet with public IP mapping for first availability zone
+      amazon.aws.ec2_vpc_subnet:
+        vpc_id: "{{ vpc.vpc.id }}"
+        az: "{{ aws_region }}a"
+        cidr: "{{ subnet_cidr_block }}"
+        map_public: true
+        state: present
+      register: public_subnet_az1
+
+    - name: Create Internet Gateway for VPC
+      amazon.aws.ec2_vpc_igw:
+        vpc_id: "{{ vpc.vpc.id }}"
+        state: present
+      register: igw
+
+    - name: Print subnet ID
+      ansible.builtin.debug:
+        msg: "Subnet ID: {{ public_subnet_az1.subnet.id }}"
+
+    - name: Create VPC Public Subnet Route Table with internet access
+      amazon.aws.ec2_vpc_route_table:
+        vpc_id: "{{ vpc.vpc.id }}"
+        subnets:
+          - "{{ public_subnet_az1.subnet.id }}"
+        routes:
+          - dest: 0.0.0.0/0
+            gateway_id: "{{ igw.gateway_id }}"
+        tags:
+          subnet: public
+          route: internet
+        state: present
+      register: route_table
+
+    - name: Create security group
+      amazon.aws.ec2_security_group:
+        name: "{{ security_group_name }}"
+        vpc_id: "{{ vpc.vpc.id }}"
+        description: VPC security group for SSM-managed instances
+        rules: []  # No inbound rules needed for SSM
+        rules_egress:
+          - cidr_ip: 0.0.0.0/0
+            proto: tcp
+            from_port: 443
+            to_port: 443
+            rule_desc: Allow HTTPS for SSM endpoints
+        state: present
+      register: security_group

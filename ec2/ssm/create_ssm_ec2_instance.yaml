@@ -1,0 +1,61 @@
+- name: Launch an EC2 instance for SSM Management
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - vars/config.yaml
+  module_defaults:
+    group/aws:
+      profile: "{{ aws_profile }}"
+      tags:
+        Owner: "{{ owner_email }}"
+        Persistent: "{{ persistent }}"
+
+  tasks:
+    - name: Create IAM role for EC2 SSM access
+      amazon.aws.iam_role:
+        name: "{{ target_role_name }}"
+        assume_role_policy_document: |
+          {
+              "Version": "2012-10-17",
+              "Statement": [
+                  {
+                      "Effect": "Allow",
+                      "Principal": {
+                          "Service": "ec2.amazonaws.com"
+                      },
+                      "Action": "sts:AssumeRole"
+                  }
+              ]
+          }
+        managed_policies:
+          - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+        description: "Role to allow EC2 instances to use SSM"
+        state: present
+
+    - name: Create IAM instance profile
+      amazon.aws.iam_instance_profile:
+        name: "{{ instance_profile_name }}"
+        role: "{{ target_role_name }}"
+        state: present
+
+    - name: Wait for IAM instance profile to propagate
+      ansible.builtin.pause:
+        seconds: 10
+
+    - name: Launch Target EC2 Instance
+      amazon.aws.ec2_instance:
+        name: "{{ ec2_instance_name }}"
+        instance_type: "{{ instance_type }}"
+        image_id: "{{ ami_id }}"
+        iam_instance_profile: "{{ instance_profile_name }}"
+        vpc_subnet_id: "{{ subnet_id }}"
+        security_group: "{{ security_group_name }}"
+        network:
+          assign_public_ip: true
+        wait: true
+        state: started
+      register: ec2
+
+    - name: Print EC2 Instance ID
+      ansible.builtin.debug:
+        msg: "Target EC2 Instance {{ ec2.instances[0].instance_id }} created and ready for SSM connection"

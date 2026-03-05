@@ -1,0 +1,30 @@
+- name: Setup S3 Bucket
+  hosts: localhost
+  vars_files:
+    - vars/config.yaml
+  module_defaults:
+    group/aws:
+      profile: "{{ aws_profile }}"
+      region: "{{ aws_region }}"
+      tags:
+        Owner: "{{ owner_email }}"
+        Persistent: "{{ persistent }}"
+
+  tasks:
+    - name: Create an S3 Bucket
+      amazon.aws.s3_bucket:
+        name: "{{ bucket_name }}"
+        # Best Practice: Keep it private, encrypted, and disable versioning
+        encryption: "{{ bucket_encryption }}"
+        public_access:
+          block_public_acls: true
+          block_public_policy: true
+          ignore_public_acls: true
+          restrict_public_buckets: true
+        versioning: "{{ bucket_versioning }}"
+        state: present
+      register: s3_bucket
+
+    - name: Print S3 Bucket Name
+      ansible.builtin.debug:
+        msg: "S3 Bucket created: {{ s3_bucket.name }}"

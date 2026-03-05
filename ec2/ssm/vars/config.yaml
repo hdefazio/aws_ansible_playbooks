@@ -1,0 +1,40 @@
+---
+# =============================================================================
+# AWS SSM Environment Configuration
+# =============================================================================
+# Edit this file to customize your AWS infrastructure settings.
+# After creating the VPC, update the subnet_id below before running the EC2 playbook.
+
+# -----------------------------------------------------------------------------
+# AWS Account Settings
+# -----------------------------------------------------------------------------
+aws_profile: default
+aws_region: us-east-1
+owner_email: user@example.com
+persistent: false
+
+# -----------------------------------------------------------------------------
+# VPC Configuration
+# -----------------------------------------------------------------------------
+vpc_name: my_vpc
+cidr_block: 10.0.0.0/16
+subnet_cidr_block: 10.0.1.0/24  # Must be within VPC CIDR block
+
+# -----------------------------------------------------------------------------
+# Security Group
+# -----------------------------------------------------------------------------
+security_group_name: ssm_security_group
+
+# -----------------------------------------------------------------------------
+# EC2 Instance Configuration
+# -----------------------------------------------------------------------------
+ec2_instance_name: "my-ssm-instance"
+ami_id: ami-0c1fe732b5494dc14  # Amazon Linux 2023 (us-east-1)
+instance_type: t3.micro
+subnet_id: subnet-xxxxxxxxxxxxxxxxx  # UPDATE THIS after running create_vpc.yaml
+
+# -----------------------------------------------------------------------------
+# IAM Configuration
+# -----------------------------------------------------------------------------
+target_role_name: "EC2-SSM-Target-Role"
+instance_profile_name: "EC2-SSM-Instance-Profile"
